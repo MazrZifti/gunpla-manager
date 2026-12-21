@@ -1,0 +1,1479 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GN-HANGAR | Gunpla Backlog & Wishlist Manager</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+  <!-- Google Identity Services for OAuth 2.0 Drive Sync -->
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            hangar: {
+              bg: '#0b0f17',
+              card: '#121824',
+              cardHover: '#171f2e',
+              border: '#232f46',
+              accent: '#38bdf8',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Subtle mecha hangar grid background */
+    body {
+      background-color: #0b0f17;
+      background-image:
+        linear-gradient(to right, rgba(56, 189, 248, 0.03) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(56, 189, 248, 0.03) 1px, transparent 1px);
+      background-size: 32px 32px;
+      color: #f1f5f9;
+      min-height: 100vh;
+    }
+
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #0b0f17; }
+    ::-webkit-scrollbar-thumb { background: #232f46; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #334566; }
+
+    /* Modal entrance animation */
+    @keyframes modalIn {
+      from { opacity: 0; transform: scale(0.96) translateY(8px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .animate-modal {
+      animation: modalIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* Toast animation */
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(16px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-toast {
+      animation: toastIn 0.25s ease-out forwards;
+    }
+
+    /* Drag-over highlight */
+    .dropzone-active {
+      border-color: #38bdf8 !important;
+      background-color: rgba(56, 189, 248, 0.08) !important;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-sky-500/30 selection:text-sky-200">
+
+  <!-- Top Navigation Bar -->
+  <header class="sticky top-0 z-30 border-b border-slate-800/80 bg-[#0b0f17]/85 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+      <!-- Logo & Brand -->
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-sky-500 to-blue-600 flex items-center justify-center shadow-lg shadow-sky-500/20 shrink-0">
+          <!-- Mecha V-Fin Icon -->
+          <svg class="w-5 h-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 14L4 7l3-1 5 4 5-4 3 1-8 7z" />
+            <path d="M12 14v6" />
+            <path d="M9 17h6" />
+          </svg>
+        </div>
+        <div class="truncate">
+          <div class="flex items-center gap-2">
+            <h1 class="font-extrabold tracking-tight text-white text-base sm:text-lg leading-none">GN-HANGAR</h1>
+            <span class="hidden sm:inline-block text-[10px] font-mono uppercase tracking-widest px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-400 border border-sky-500/20">MYR</span>
+          </div>
+          <p class="text-[11px] text-slate-400 truncate mt-0.5">Gunpla Backlog & Wishlist Manager</p>
+        </div>
+      </div>
+
+      <!-- Right Action Buttons -->
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="btnOpenDrive" class="inline-flex items-center gap-2 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium bg-slate-800/80 hover:bg-slate-700/80 text-slate-200 border border-slate-700 transition active:scale-95">
+          <span id="driveStatusDot" class="w-2 h-2 rounded-full bg-slate-500"></span>
+          <svg class="w-4 h-4 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>
+          </svg>
+          <span class="hidden md:inline">Cloud Sync</span>
+        </button>
+
+        <button id="btnAddKit" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-sky-500 hover:bg-sky-400 text-slate-950 shadow-lg shadow-sky-500/20 transition active:scale-95">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <path d="M12 5v14M5 12h14"/>
+          </svg>
+          <span>Add Kit</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Summary Dashboard Bar -->
+    <section aria-label="Summary Statistics" class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <!-- Total Backlog Kits -->
+      <div class="rounded-xl bg-[#121824] border border-slate-800 p-4 flex flex-col justify-between relative overflow-hidden">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium uppercase tracking-wider text-slate-400">Backlog Total</span>
+          <span class="p-1.5 rounded-lg bg-sky-500/10 text-sky-400">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
+            </svg>
+          </span>
+        </div>
+        <div class="mt-3 flex items-baseline gap-2">
+          <span id="statTotalBacklog" class="text-2xl sm:text-3xl font-bold font-mono text-white">0</span>
+          <span class="text-xs text-slate-400">kits owned</span>
+        </div>
+      </div>
+
+      <!-- Status Breakdown -->
+      <div class="rounded-xl bg-[#121824] border border-slate-800 p-4 flex flex-col justify-between">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium uppercase tracking-wider text-slate-400">Build Progress</span>
+          <span class="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-400">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+              <polyline points="22 4 12 14.01 9 11.01"/>
+            </svg>
+          </span>
+        </div>
+        <div class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-mono">
+          <span class="text-emerald-400" title="Built or Painted"><strong id="statBuilt">0</strong> Built</span>
+          <span class="text-amber-400" title="Work in Progress"><strong id="statWip">0</strong> WIP</span>
+          <span class="text-slate-300" title="Unbuilt / Backlog"><strong id="statUnbuilt">0</strong> Unbuilt</span>
+        </div>
+        <!-- Mini progress bar -->
+        <div class="mt-2 h-1.5 w-full rounded-full bg-slate-800 overflow-hidden flex">
+          <div id="barBuilt" class="bg-emerald-500 h-full transition-all duration-300" style="width: 0%"></div>
+          <div id="barWip" class="bg-amber-400 h-full transition-all duration-300" style="width: 0%"></div>
+          <div id="barUnbuilt" class="bg-slate-600 h-full transition-all duration-300" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <!-- Total Backlog Value (MYR) -->
+      <div class="rounded-xl bg-[#121824] border border-slate-800 p-4 flex flex-col justify-between">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium uppercase tracking-wider text-slate-400">Hangar Value</span>
+          <span class="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">MYR</span>
+        </div>
+        <div class="mt-3">
+          <span id="statBacklogValue" class="text-xl sm:text-2xl font-bold font-mono text-white">RM 0.00</span>
+          <p class="text-[11px] text-slate-400 mt-0.5">Total spent on owned kits</p>
+        </div>
+      </div>
+
+      <!-- Total Wishlist Cost (MYR) -->
+      <div class="rounded-xl bg-[#121824] border border-slate-800 p-4 flex flex-col justify-between">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium uppercase tracking-wider text-slate-400">Wishlist Est.</span>
+          <span class="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/20">MYR</span>
+        </div>
+        <div class="mt-3">
+          <span id="statWishlistValue" class="text-xl sm:text-2xl font-bold font-mono text-amber-300">RM 0.00</span>
+          <p class="text-[11px] text-slate-400 mt-0.5"><span id="statTotalWishlist">0</span> desired kits tracked</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tabs & Controls Bar -->
+    <section class="rounded-xl bg-[#121824] border border-slate-800 p-3 sm:p-4 space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <!-- Tabs -->
+        <div class="inline-flex p-1 rounded-lg bg-[#0b0f17] border border-slate-800 self-start">
+          <button id="tabBacklog" class="px-4 py-2 rounded-md text-xs sm:text-sm font-semibold transition flex items-center gap-2 bg-sky-500 text-slate-950 shadow">
+            <span>Backlog</span>
+            <span id="badgeBacklogCount" class="px-1.5 py-0.5 text-[10px] font-mono rounded-full bg-slate-950/20">0</span>
+          </button>
+          <button id="tabWishlist" class="px-4 py-2 rounded-md text-xs sm:text-sm font-semibold transition flex items-center gap-2 text-slate-400 hover:text-white">
+            <span>Wishlist</span>
+            <span id="badgeWishlistCount" class="px-1.5 py-0.5 text-[10px] font-mono rounded-full bg-slate-800 text-slate-300">0</span>
+          </button>
+        </div>
+
+        <!-- Last synced info -->
+        <div class="flex items-center gap-2 text-[11px] text-slate-400 font-mono">
+          <svg class="w-3.5 h-3.5 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+          </svg>
+          <span id="lastSavedLabel">Auto-saved locally</span>
+        </div>
+      </div>
+
+      <!-- Search, Filter & Sort -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5">
+        <!-- Search -->
+        <div class="lg:col-span-5 relative">
+          <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+          </svg>
+          <input id="searchInput" type="text" placeholder="Search kit name, notes, paint scheme..." class="w-full pl-9 pr-3 py-2 rounded-lg bg-[#0b0f17] border border-slate-700/80 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-sky-500 transition" />
+        </div>
+
+        <!-- Grade Filter -->
+        <div class="lg:col-span-2">
+          <select id="filterGrade" class="w-full px-3 py-2 rounded-lg bg-[#0b0f17] border border-slate-700/80 text-sm text-slate-200 focus:outline-none focus:border-sky-500 transition">
+            <option value="All">All Grades</option>
+            <option value="HG">HG</option>
+            <option value="RG">RG</option>
+            <option value="MG">MG</option>
+            <option value="MGEX">MGEX</option>
+            <option value="PG">PG</option>
+            <option value="MGSD">MGSD</option>
+            <option value="SD">SD</option>
+            <option value="EG">EG</option>
+            <option value="FM">FM</option>
+            <option value="30MM/Other">30MM/Other</option>
+          </select>
+        </div>
+
+        <!-- Status / Priority Filter -->
+        <div class="lg:col-span-3">
+          <select id="filterSecondary" class="w-full px-3 py-2 rounded-lg bg-[#0b0f17] border border-slate-700/80 text-sm text-slate-200 focus:outline-none focus:border-sky-500 transition">
+            <!-- Populated dynamically by JS based on active tab -->
+          </select>
+        </div>
+
+        <!-- Sort -->
+        <div class="lg:col-span-2">
+          <select id="sortSelect" class="w-full px-3 py-2 rounded-lg bg-[#0b0f17] border border-slate-700/80 text-sm text-slate-200 focus:outline-none focus:border-sky-500 transition">
+            <option value="date_desc">Newest First</option>
+            <option value="date_asc">Oldest First</option>
+            <option value="name_asc">Name (A-Z)</option>
+            <option value="price_asc">Price (Low → High)</option>
+            <option value="price_desc">Price (High → Low)</option>
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <!-- Cards Grid -->
+    <section aria-label="Kit List">
+      <div id="kitGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-5">
+        <!-- Rendered by JS -->
+      </div>
+
+      <!-- Empty State -->
+      <div id="emptyState" class="hidden rounded-2xl border border-dashed border-slate-700 bg-[#121824]/50 p-12 text-center">
+        <div class="w-14 h-14 mx-auto rounded-2xl bg-slate-800/80 flex items-center justify-center text-slate-400 mb-4">
+          <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
+          </svg>
+        </div>
+        <h3 class="text-base font-semibold text-white">No kits found</h3>
+        <p class="text-sm text-slate-400 mt-1 max-w-sm mx-auto">Try adjusting your search/filters or add a new Gunpla kit to your hangar.</p>
+        <button id="btnEmptyAdd" class="mt-5 inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold bg-sky-500 hover:bg-sky-400 text-slate-950 transition">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
+          Add First Kit
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ADD / EDIT KIT MODAL -->
+  <div id="kitModal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-sm">
+    <div class="animate-modal w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-2xl bg-[#121824] border border-slate-700 shadow-2xl">
+      <!-- Header -->
+      <div class="sticky top-0 z-10 flex items-center justify-between px-5 py-4 border-b border-slate-800 bg-[#121824]/95 backdrop-blur">
+        <h2 id="kitModalTitle" class="text-lg font-bold text-white">Add Gunpla Kit</h2>
+        <button id="closeKitModal" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <!-- Form -->
+      <form id="kitForm" class="p-5 space-y-4">
+        <input type="hidden" id="editKitId" />
+        <input type="hidden" id="editKitListType" />
+
+        <!-- List Type Toggle (when adding new) -->
+        <div id="modalListToggle" class="grid grid-cols-2 gap-2 p-1 rounded-lg bg-[#0b0f17] border border-slate-800">
+          <button type="button" data-list="backlog" class="modal-list-btn py-2 rounded-md text-xs font-semibold transition">Add to Backlog</button>
+          <button type="button" data-list="wishlist" class="modal-list-btn py-2 rounded-md text-xs font-semibold transition">Add to Wishlist</button>
+        </div>
+
+        <!-- Kit Name + Google Images Quick Search -->
+        <div>
+          <label for="inputName" class="block text-xs font-medium text-slate-300 mb-1.5">Kit Name <span class="text-rose-400">*</span></label>
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input id="inputName" type="text" required placeholder="e.g., MGSD Freedom Gundam" class="flex-1 px-3 py-2.5 rounded-lg bg-[#0b0f17] border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-sky-500" />
+            <button type="button" id="btnGoogleSearch" class="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-semibold text-sky-300 transition shrink-0" title="Search Google Images for box art">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+              </svg>
+              Google Images
+            </button>
+          </div>
+        </div>
+
+        <!-- Grade & Scale -->
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="inputGrade" class="block text-xs font-medium text-slate-300 mb-1.5">Grade</label>
+            <select id="inputGrade" class="w-full px-3 py-2.5 rounded-lg bg-[#0b0f17] border border-slate-700 text-sm text-white focus:outline-none focus:border-sky-500">
+              <option value="HG">HG (High Grade)</option>
+              <option value="RG">RG (Real Grade)</option>
+              <option value="MG">MG (Master Grade)</option>
+              <option value="MGEX">MGEX</option>
+              <option value="PG">PG (Perfect Grade)</option>
+              <option value="MGSD">MGSD</option>
+              <option value="SD">SD</option>
+              <option value="EG">EG (Entry Grade)</option>
+              <option value="FM">FM (Full Mechanics)</option>
+              <option value="30MM/Other">30MM / Other</option>
+            </select>
+          </div>
+          <div>
+            <label for="inputScale" class="block text-xs font-medium text-slate-300 mb-1.5">Scale</label>
+            <select id="inputScale" class="w-full px-3 py-2.5 rounded-lg bg-[#0b0f17] border border-slate-700 text-sm text-white focus:outline-none focus:border-sky-500">
+              <option value="1/144">1/144</option>
+              <option value="1/100">1/100</option>
+              <option value="1/60">1/60</option>
+              <option value="SD/Non-scale">SD / Non-scale</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Backlog-specific: Status & Purchase Date -->
+        <div id="backlogFields" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="inputStatus" class="block text-xs font-medium text-slate-300 mb-1.5">Build Status</label>
+            <select id="inputStatus" class="w-full px-3 py-2.5 rounded-lg bg-[#0b0f17] border border-slate-700 text-sm text-white focus:outline-none focus:border-sky-500">
+              <option value="Unbuilt / Backlog">Unbuilt / Backlog</option>
+              <option value="WIP (Work in Progress)">WIP (Work in Progress)</option>
+              <option value="Built">Built</option>
+              <option value="Painted / Customized">Painted / Customized</option>
+            </select>
+          </div>
+          <div>
+            <label for="inputPurchaseDate" class="block text-xs font-medium text-slate-300 mb-1.5">Purchase Date</label>
+            <input id="inputPurchaseDate" type="date" class="w-full px-3 py-2.5 rounded-lg bg-[#0b0f17] border border-slate-700 text-sm text-white focus:outline-none focus:border-sky-500" />
+          </div>
+        </div>
+
+        <!-- Wishlist-specific: Priority & Shop Link -->
+        <div id="wishlistFields" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="inputPriority" class="block text-xs font-medium text-slate-300 mb-1.5">Priority</label>
+            <select id="inputPriority" class="w-full px-3 py-2.5 rounded-lg bg-[#0b0f17] border border-slate-700 text-sm text-white focus:outline-none focus:border-sky-500">
+              <option value="High">High</option>
+              <option value="Medium" selected>Medium</option>
+              <option value="Low">Low</option>
+            </select>
+          </div>
+          <div>
+            <label for="inputShopUrl" class="block text-xs font-medium text-slate-300 mb-1.5">Shop / Listing URL</label>
+            <input id="inputShopUrl" type="url" placeholder="https://..." class="w-full px-3 py-2.5 rounded-lg bg-[#0b0f17] border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-sky-500" />
+          </div>
+        </div>
+
+        <!-- Price in MYR -->
+        <div>
+          <label for="inputPrice" id="labelPrice" class="block text-xs font-medium text-slate-300 mb-1.5">Purchase Price (MYR / RM)</label>
+          <div class="relative">
+            <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-mono font-bold text-slate-400">RM</span>
+            <input id="inputPrice" type="number" step="0.01" min="0" placeholder="0.00" class="w-full pl-10 pr-3 py-2.5 rounded-lg bg-[#0b0f17] border border-slate-700 text-sm font-mono text-white placeholder-slate-500 focus:outline-none focus:border-sky-500" />
+          </div>
+        </div>
+
+        <!-- Kit Picture: URL or Drag & Drop Upload -->
+        <div class="rounded-xl bg-[#0b0f17] border border-slate-800 p-3.5 space-y-3">
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-semibold text-slate-200">Kit Picture</label>
+            <button type="button" id="btnClearImage" class="text-[11px] text-rose-400 hover:text-rose-300 hidden">Remove image</button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-start">
+            <!-- Live Preview -->
+            <div class="sm:col-span-1 aspect-[4/3] rounded-lg overflow-hidden bg-slate-900 border border-slate-700 flex items-center justify-center relative">
+              <img id="imagePreview" src="" alt="Preview" class="w-full h-full object-cover hidden" />
+              <div id="imagePreviewPlaceholder" class="text-center p-2">
+                <svg class="w-6 h-6 text-slate-600 mx-auto mb-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                  <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>
+                </svg>
+                <span class="text-[10px] text-slate-500">No preview</span>
+              </div>
+            </div>
+
+            <!-- Controls -->
+            <div class="sm:col-span-2 space-y-2.5">
+              <div>
+                <input id="inputImageUrl" type="url" placeholder="Paste image URL from Google / browser..." class="w-full px-3 py-2 rounded-lg bg-[#121824] border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-sky-500" />
+              </div>
+
+              <!-- Drag & Drop / File Upload -->
+              <div id="dropzone" class="rounded-lg border-2 border-dashed border-slate-700 hover:border-slate-500 bg-[#121824]/60 p-3 text-center cursor-pointer transition">
+                <input id="inputImageFile" type="file" accept="image/*" class="hidden" />
+                <p class="text-xs text-slate-300 font-medium">Click to upload or drag & drop</p>
+                <p class="text-[10px] text-slate-500 mt-0.5">Auto-resized & compressed for local/Drive sync</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Notes -->
+        <div>
+          <label for="inputNotes" class="block text-xs font-medium text-slate-300 mb-1.5">Notes / Custom Paint Scheme</label>
+          <textarea id="inputNotes" rows="2" placeholder="Panel lining color, decals ordered, topcoat plans, shop name..." class="w-full px-3 py-2 rounded-lg bg-[#0b0f17] border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-sky-500 resize-none"></textarea>
+        </div>
+
+        <!-- Footer Buttons -->
+        <div class="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-800">
+          <button type="button" id="cancelKitModal" class="px-4 py-2 rounded-lg text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition">Cancel</button>
+          <button type="submit" class="px-5 py-2 rounded-lg text-sm font-semibold bg-sky-500 hover:bg-sky-400 text-slate-950 shadow-lg shadow-sky-500/20 transition">Save Kit</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MOVE TO BACKLOG MODAL -->
+  <div id="moveModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="animate-modal w-full max-w-md rounded-2xl bg-[#121824] border border-slate-700 shadow-2xl p-5 space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h3 class="text-base font-bold text-white">Move to Backlog</h3>
+          <p id="moveKitName" class="text-xs text-sky-400 mt-0.5 font-medium"></p>
+        </div>
+        <button id="closeMoveModal" class="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <form id="moveForm" class="space-y-3">
+        <input type="hidden" id="moveKitId" />
+        <div>
+          <label for="moveActualPrice" class="block text-xs font-medium text-slate-300 mb-1">Actual Price Paid (MYR)</label>
+          <div class="relative">
+            <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-mono font-bold text-slate-400">RM</span>
+            <input id="moveActualPrice" type="number" step="0.01" min="0" required class="w-full pl-10 pr-3 py-2.5 rounded-lg bg-[#0b0f17] border border-slate-700 text-sm font-mono text-white focus:outline-none focus:border-sky-500" />
+          </div>
+        </div>
+        <div>
+          <label for="movePurchaseDate" class="block text-xs font-medium text-slate-300 mb-1">Purchase Date</label>
+          <input id="movePurchaseDate" type="date" class="w-full px-3 py-2.5 rounded-lg bg-[#0b0f17] border border-slate-700 text-sm text-white focus:outline-none focus:border-sky-500" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" id="cancelMoveModal" class="px-4 py-2 rounded-lg text-sm text-slate-300 hover:bg-slate-800">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-lg text-sm font-semibold bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition">Confirm Purchase</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- DELETE CONFIRM MODAL -->
+  <div id="deleteModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="animate-modal w-full max-w-sm rounded-2xl bg-[#121824] border border-slate-700 shadow-2xl p-5 space-y-4">
+      <h3 class="text-base font-bold text-white">Remove Kit?</h3>
+      <p class="text-sm text-slate-300">Are you sure you want to delete <strong id="deleteKitName" class="text-white"></strong> from your list? This cannot be undone.</p>
+      <div class="flex justify-end gap-2">
+        <button id="cancelDeleteBtn" class="px-4 py-2 rounded-lg text-sm text-slate-300 hover:bg-slate-800">Cancel</button>
+        <button id="confirmDeleteBtn" class="px-4 py-2 rounded-lg text-sm font-semibold bg-rose-500 hover:bg-rose-400 text-white transition">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- GOOGLE DRIVE SYNC & BACKUP MODAL -->
+  <div id="driveModal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-sm">
+    <div class="animate-modal w-full max-w-xl max-h-[92vh] overflow-y-auto rounded-2xl bg-[#121824] border border-slate-700 shadow-2xl">
+      <div class="sticky top-0 z-10 flex items-center justify-between px-5 py-4 border-b border-slate-800 bg-[#121824]/95 backdrop-blur">
+        <div class="flex items-center gap-2.5">
+          <svg class="w-5 h-5 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>
+          </svg>
+          <h2 class="text-lg font-bold text-white">Google Drive Sync & Backup</h2>
+        </div>
+        <button id="closeDriveModal" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-5">
+        <!-- Connection Status Card -->
+        <div class="rounded-xl bg-[#0b0f17] border border-slate-800 p-4 flex items-center justify-between gap-3">
+          <div>
+            <div class="flex items-center gap-2">
+              <span id="modalDriveDot" class="w-2.5 h-2.5 rounded-full bg-slate-500"></span>
+              <span id="modalDriveStatus" class="text-sm font-semibold text-white">Not Connected</span>
+            </div>
+            <p id="modalLastSync" class="text-xs text-slate-400 mt-1 font-mono">Last synced: Never</p>
+          </div>
+          <button id="btnConnectDrive" class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-sky-500 hover:bg-sky-400 text-slate-950 transition shrink-0">
+            Connect Google Drive
+          </button>
+        </div>
+
+        <!-- OAuth Client ID Input -->
+        <div class="space-y-2">
+          <label for="inputClientId" class="block text-xs font-medium text-slate-300">Google OAuth 2.0 Client ID</label>
+          <div class="flex gap-2">
+            <input id="inputClientId" type="text" placeholder="xxxxxxxxxxxx-xxxxxxxx.apps.googleusercontent.com" class="flex-1 px-3 py-2 rounded-lg bg-[#0b0f17] border border-slate-700 text-xs font-mono text-white placeholder-slate-500 focus:outline-none focus:border-sky-500" />
+            <button id="btnSaveClientId" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-semibold text-white transition">Save ID</button>
+          </div>
+        </div>
+
+        <!-- Sync Actions -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <button id="btnPushDrive" class="flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-sm font-semibold transition disabled:opacity-40 disabled:cursor-not-allowed" disabled>
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            Push / Save to Drive
+          </button>
+          <button id="btnPullDrive" class="flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-300 text-sm font-semibold transition disabled:opacity-40 disabled:cursor-not-allowed" disabled>
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            Pull / Load from Drive
+          </button>
+        </div>
+
+        <!-- Setup Guide -->
+        <details class="rounded-xl bg-[#0b0f17] border border-slate-800 group">
+          <summary class="px-4 py-3 text-xs font-semibold text-slate-300 cursor-pointer list-none flex items-center justify-between">
+            <span>How to get your Google OAuth Client ID</span>
+            <svg class="w-4 h-4 text-slate-500 transition-transform group-open:rotate-180" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+          </summary>
+          <div class="px-4 pb-4 text-xs text-slate-400 space-y-2 border-t border-slate-800/80 pt-3 leading-relaxed">
+            <ol class="list-decimal list-inside space-y-1.5">
+              <li>Go to <strong class="text-slate-200">Google Cloud Console</strong> and create/select a project.</li>
+              <li>Enable the <strong class="text-slate-200">Google Drive API</strong> under APIs & Services.</li>
+              <li>Configure the <strong class="text-slate-200">OAuth Consent Screen</strong> (External) and add your Gmail as a Test User.</li>
+              <li>Create an <strong class="text-slate-200">OAuth 2.0 Client ID</strong> for <em>Web application</em>.</li>
+              <li>Under <strong>Authorized JavaScript origins</strong>, add your hosted URL (e.g. <code class="text-sky-300 bg-slate-800 px-1 rounded">https://yourdomain.com</code> or <code class="text-sky-300 bg-slate-800 px-1 rounded">http://localhost:5500</code>).</li>
+              <li>Paste the Client ID above and click <strong>Save ID</strong>, then <strong>Connect Google Drive</strong>. Your data is stored as <code class="text-sky-300 bg-slate-800 px-1 rounded">gunpla_backlog_data.json</code> using the restricted <code class="text-sky-300 bg-slate-800 px-1 rounded">drive.file</code> scope.</li>
+            </ol>
+          </div>
+        </details>
+
+        <!-- Manual JSON Backup -->
+        <div class="pt-4 border-t border-slate-800 space-y-2.5">
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Manual JSON Backup</h3>
+          <div class="flex flex-wrap gap-2.5">
+            <button id="btnExportJson" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-semibold text-white transition">
+              <svg class="w-4 h-4 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              Export JSON
+            </button>
+            <label class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-semibold text-white cursor-pointer transition">
+              <svg class="w-4 h-4 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              Import JSON
+              <input id="inputImportJson" type="file" accept="application/json,.json" class="hidden" />
+            </label>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-[60] flex flex-col gap-2 max-w-sm w-full px-4 sm:px-0 pointer-events-none"></div>
+
+  <script>
+    /********************************************************************
+     * GN-HANGAR — Gunpla Backlog & Wishlist Manager
+     * All state is stored in localStorage and optionally synced to Google Drive.
+     ********************************************************************/
+
+    const STORAGE_KEY = 'gn_hangar_data_v1';
+    const CLIENT_ID_KEY = 'gn_hangar_gdrive_client_id';
+    const LAST_SYNC_KEY = 'gn_hangar_last_sync';
+    const DRIVE_FILENAME = 'gunpla_backlog_data.json';
+    const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+
+    // Default sample data seeded only if localStorage is empty
+    const SAMPLE_DATA = {
+      kits: [
+        {
+          id: 'kit-sample-1',
+          listType: 'backlog',
+          name: 'MGSD Freedom Gundam',
+          grade: 'MGSD',
+          scale: 'SD/Non-scale',
+          status: 'Built',
+          priority: 'Medium',
+          price: 189.00,
+          purchaseDate: '2026-10-12',
+          shopUrl: '',
+          image: 'https://placehold.co/600x420/111827/38bdf8?text=MGSD+Freedom+Gundam',
+          notes: 'Panel lined with Tamiya dark grey, water decals applied, matte topcoat on white armor.',
+          createdAt: 1760227200000
+        },
+        {
+          id: 'kit-sample-2',
+          listType: 'backlog',
+          name: 'RG RX-93ff v Gundam',
+          grade: 'RG',
+          scale: '1/144',
+          status: 'WIP (Work in Progress)',
+          priority: 'High',
+          price: 225.00,
+          purchaseDate: '2026-11-04',
+          shopUrl: '',
+          image: 'https://placehold.co/600x420/111827/f59e0b?text=RG+RX-93ff+v+Gundam',
+          notes: 'Long Range Fin Funnel assembled. Working on inner frame metallic detailing.',
+          createdAt: 1762214400000
+        },
+        {
+          id: 'kit-sample-3',
+          listType: 'backlog',
+          name: 'HG Gundam Calibarn',
+          grade: 'HG',
+          scale: '1/144',
+          status: 'Unbuilt / Backlog',
+          priority: 'Medium',
+          price: 95.00,
+          purchaseDate: '2026-12-01',
+          shopUrl: '',
+          image: 'https://placehold.co/600x420/111827/94a3b8?text=HG+Gundam+Calibarn',
+          notes: 'Got from local hobby shop. Planning a clean pearl gloss build.',
+          createdAt: 1764547200000
+        },
+        {
+          id: 'kit-sample-4',
+          listType: 'wishlist',
+          name: 'MGEX Strike Freedom Gundam',
+          grade: 'MGEX',
+          scale: '1/100',
+          status: 'Unbuilt / Backlog',
+          priority: 'High',
+          price: 680.00,
+          purchaseDate: '',
+          shopUrl: 'https://www.google.com/search?q=MGEX+Strike+Freedom+Gundam+Malaysia+price',
+          image: 'https://placehold.co/600x420/111827/fbbf24?text=MGEX+Strike+Freedom',
+          notes: 'Grail kit! Waiting for a good restock deal around RM 620 - RM 680.',
+          createdAt: 1765065600000
+        }
+      ]
+    };
+
+    // App State
+    let state = {
+      kits: [],
+      activeTab: 'backlog',
+      search: '',
+      filterGrade: 'All',
+      filterSecondary: 'All',
+      sortBy: 'date_desc',
+      pendingDeleteId: null,
+      modalImageData: '' // Holds current URL or base64 image in Add/Edit modal
+    };
+
+    // Google Drive OAuth State
+    let driveTokenClient = null;
+    let driveAccessToken = null;
+    let driveFileId = null;
+
+    // Fallback SVG data URI for broken images
+    const FALLBACK_IMG = 'data:image/svg+xml;utf8,' + encodeURIComponent(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="420" viewBox="0 0 600 420">
+        <rect width="600" height="420" fill="#0f172a"/>
+        <path d="M300 185l-65-45 20-8 45 30 45-30 20 8-65 45z" fill="none" stroke="#38bdf8" stroke-width="5" stroke-linejoin="round"/>
+        <line x1="300" y1="185" x2="300" y2="235" stroke="#38bdf8" stroke-width="5"/>
+        <text x="300" y="280" fill="#64748b" font-family="Inter, sans-serif" font-size="18" text-anchor="middle" font-weight="600">NO IMAGE</text>
+      </svg>`
+    );
+
+    // Helpers
+    function formatMYR(amount) {
+      const num = parseFloat(amount) || 0;
+      return 'RM ' + num.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const colors = {
+        success: 'bg-emerald-950/95 border-emerald-500/40 text-emerald-200',
+        error: 'bg-rose-950/95 border-rose-500/40 text-rose-200',
+        info: 'bg-slate-900/95 border-sky-500/40 text-sky-100'
+      };
+      const el = document.createElement('div');
+      el.className = `animate-toast pointer-events-auto px-4 py-3 rounded-xl border shadow-xl backdrop-blur text-xs sm:text-sm font-medium flex items-center justify-between gap-3 ${colors[type] || colors.info}`;
+      el.innerHTML = `<span>${escapeHtml(message)}</span>`;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => el.remove(), 260);
+      }, 3200);
+    }
+
+    // Load & Save localStorage
+    function loadData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          state.kits = structuredClone(SAMPLE_DATA.kits);
+          saveData(false);
+        } else {
+          const parsed = JSON.parse(raw);
+          state.kits = Array.isArray(parsed.kits) ? parsed.kits : [];
+        }
+      } catch (e) {
+        console.error('Failed to load localStorage:', e);
+        state.kits = structuredClone(SAMPLE_DATA.kits);
+      }
+      updateLastSyncUI();
+    }
+
+    function saveData(notify = false) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ kits: state.kits, updatedAt: Date.now() }));
+        const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        document.getElementById('lastSavedLabel').textContent = `Saved locally at ${nowStr}`;
+        if (notify) showToast('Changes saved locally', 'success');
+      } catch (e) {
+        console.error('Storage save failed:', e);
+        showToast('Storage full! Try smaller/URL images.', 'error');
+      }
+    }
+
+    // Badge Styling Helpers
+    function getStatusBadgeClass(status) {
+      switch (status) {
+        case 'Built':
+          return 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30';
+        case 'Painted / Customized':
+          return 'bg-fuchsia-500/15 text-fuchsia-300 border-fuchsia-500/30';
+        case 'WIP (Work in Progress)':
+          return 'bg-amber-500/15 text-amber-300 border-amber-500/30';
+        default:
+          return 'bg-slate-700/50 text-slate-300 border-slate-600/50';
+      }
+    }
+
+    function getPriorityBadgeClass(priority) {
+      switch (priority) {
+        case 'High': return 'bg-rose-500/15 text-rose-300 border-rose-500/30';
+        case 'Medium': return 'bg-amber-500/15 text-amber-300 border-amber-500/30';
+        default: return 'bg-sky-500/15 text-sky-300 border-sky-500/30';
+      }
+    }
+
+    function getGradeBadgeClass(grade) {
+      const map = {
+        'PG': 'bg-amber-500 text-slate-950',
+        'MGEX': 'bg-yellow-400 text-slate-950',
+        'MG': 'bg-sky-500 text-slate-950',
+        'MGSD': 'bg-indigo-400 text-slate-950',
+        'RG': 'bg-rose-400 text-slate-950',
+        'HG': 'bg-slate-200 text-slate-950',
+      };
+      return map[grade] || 'bg-slate-600 text-white';
+    }
+
+    // Populate secondary filter (Status for Backlog, Priority for Wishlist)
+    function updateSecondaryFilterOptions() {
+      const select = document.getElementById('filterSecondary');
+      if (state.activeTab === 'backlog') {
+        select.innerHTML = `
+          <option value="All">All Statuses</option>
+          <option value="Unbuilt / Backlog">Unbuilt / Backlog</option>
+          <option value="WIP (Work in Progress)">WIP (Work in Progress)</option>
+          <option value="Built">Built</option>
+          <option value="Painted / Customized">Painted / Customized</option>
+        `;
+      } else {
+        select.innerHTML = `
+          <option value="All">All Priorities</option>
+          <option value="High">High Priority</option>
+          <option value="Medium">Medium Priority</option>
+          <option value="Low">Low Priority</option>
+        `;
+      }
+      state.filterSecondary = 'All';
+      select.value = 'All';
+    }
+
+    // Update Summary Dashboard
+    function renderStats() {
+      const backlog = state.kits.filter(k => k.listType === 'backlog');
+      const wishlist = state.kits.filter(k => k.listType === 'wishlist');
+
+      const totalBacklog = backlog.length;
+      const builtCount = backlog.filter(k => k.status === 'Built' || k.status === 'Painted / Customized').length;
+      const wipCount = backlog.filter(k => k.status === 'WIP (Work in Progress)').length;
+      const unbuiltCount = backlog.filter(k => k.status === 'Unbuilt / Backlog').length;
+
+      const backlogValue = backlog.reduce((sum, k) => sum + (parseFloat(k.price) || 0), 0);
+      const wishlistValue = wishlist.reduce((sum, k) => sum + (parseFloat(k.price) || 0), 0);
+
+      document.getElementById('statTotalBacklog').textContent = totalBacklog;
+      document.getElementById('statBuilt').textContent = builtCount;
+      document.getElementById('statWip').textContent = wipCount;
+      document.getElementById('statUnbuilt').textContent = unbuiltCount;
+      document.getElementById('statBacklogValue').textContent = formatMYR(backlogValue);
+      document.getElementById('statWishlistValue').textContent = formatMYR(wishlistValue);
+      document.getElementById('statTotalWishlist').textContent = wishlist.length;
+
+      document.getElementById('badgeBacklogCount').textContent = totalBacklog;
+      document.getElementById('badgeWishlistCount').textContent = wishlist.length;
+
+      // Mini progress bar percentages
+      const safeTotal = totalBacklog || 1;
+      document.getElementById('barBuilt').style.width = `${(builtCount / safeTotal) * 100}%`;
+      document.getElementById('barWip').style.width = `${(wipCount / safeTotal) * 100}%`;
+      document.getElementById('barUnbuilt').style.width = `${(unbuiltCount / safeTotal) * 100}%`;
+    }
+
+    // Filter, Sort & Render Cards
+    function renderGrid() {
+      renderStats();
+
+      const q = state.search.trim().toLowerCase();
+      let list = state.kits.filter(k => k.listType === state.activeTab);
+
+      if (q) {
+        list = list.filter(k =>
+          (k.name || '').toLowerCase().includes(q) ||
+          (k.notes || '').toLowerCase().includes(q) ||
+          (k.grade || '').toLowerCase().includes(q)
+        );
+      }
+
+      if (state.filterGrade !== 'All') {
+        list = list.filter(k => k.grade === state.filterGrade);
+      }
+
+      if (state.filterSecondary !== 'All') {
+        if (state.activeTab === 'backlog') {
+          list = list.filter(k => k.status === state.filterSecondary);
+        } else {
+          list = list.filter(k => k.priority === state.filterSecondary);
+        }
+      }
+
+      // Sorting
+      list.sort((a, b) => {
+        switch (state.sortBy) {
+          case 'name_asc': return (a.name || '').localeCompare(b.name || '');
+          case 'price_asc': return (parseFloat(a.price) || 0) - (parseFloat(b.price) || 0);
+          case 'price_desc': return (parseFloat(b.price) || 0) - (parseFloat(a.price) || 0);
+          case 'date_asc': return (a.createdAt || 0) - (b.createdAt || 0);
+          case 'date_desc':
+          default:
+            return (b.createdAt || 0) - (a.createdAt || 0);
+        }
+      });
+
+      const grid = document.getElementById('kitGrid');
+      const empty = document.getElementById('emptyState');
+
+      if (list.length === 0) {
+        grid.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+
+      empty.classList.add('hidden');
+      grid.innerHTML = list.map(kit => {
+        const imgSrc = kit.image || FALLBACK_IMG;
+        const badgeHtml = kit.listType === 'backlog'
+          ? `<span class="text-[11px] font-medium px-2 py-0.5 rounded-md border ${getStatusBadgeClass(kit.status)}">${escapeHtml(kit.status)}</span>`
+          : `<span class="text-[11px] font-medium px-2 py-0.5 rounded-md border ${getPriorityBadgeClass(kit.priority)}">${escapeHtml(kit.priority)} Priority</span>`;
+
+        const metaLine = kit.listType === 'backlog'
+          ? (kit.purchaseDate ? `Bought ${escapeHtml(kit.purchaseDate)}` : 'No date logged')
+          : (kit.shopUrl
+              ? `<a href="${escapeHtml(kit.shopUrl)}" target="_blank" rel="noopener noreferrer" class="text-sky-400 hover:underline inline-flex items-center gap-1">Shop Link <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a>`
+              : 'Est. target price');
+
+        return `
+          <article class="group rounded-2xl bg-[#121824] border border-slate-800 hover:border-sky-500/40 overflow-hidden flex flex-col transition-all duration-200 hover:-translate-y-0.5 shadow-lg shadow-black/20">
+            <!-- Cover Picture -->
+            <div class="relative aspect-[4/3] bg-slate-900 overflow-hidden">
+              <img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(kit.name)}" loading="lazy"
+                   onerror="this.onerror=null;this.src='${FALLBACK_IMG}';"
+                   class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+              <div class="absolute inset-0 bg-gradient-to-t from-[#121824] via-transparent to-transparent opacity-70"></div>
+              <!-- Grade & Scale badges -->
+              <div class="absolute top-2.5 left-2.5 flex items-center gap-1.5">
+                <span class="px-2 py-0.5 rounded font-mono text-[11px] font-bold shadow ${getGradeBadgeClass(kit.grade)}">${escapeHtml(kit.grade)}</span>
+                <span class="px-2 py-0.5 rounded font-mono text-[10px] font-medium bg-black/65 text-slate-200 backdrop-blur-sm border border-white/10">${escapeHtml(kit.scale)}</span>
+              </div>
+              <!-- Price badge -->
+              <div class="absolute bottom-2.5 right-2.5 px-2.5 py-1 rounded-lg bg-black/75 backdrop-blur-sm border border-white/10 font-mono text-xs font-bold text-white">
+                ${formatMYR(kit.price)}
+              </div>
+            </div>
+
+            <!-- Body -->
+            <div class="p-4 flex-1 flex flex-col gap-2.5">
+              <div>
+                <h3 class="font-bold text-white text-sm sm:text-base leading-snug line-clamp-2">${escapeHtml(kit.name)}</h3>
+                <div class="mt-2 flex flex-wrap items-center gap-2">
+                  ${badgeHtml}
+                </div>
+              </div>
+
+              ${kit.notes ? `<p class="text-xs text-slate-400 line-clamp-2 leading-relaxed">${escapeHtml(kit.notes)}</p>` : ''}
+
+              <div class="mt-auto pt-3 border-t border-slate-800/80 flex items-center justify-between gap-2">
+                <span class="text-[11px] text-slate-500 font-mono truncate">${metaLine}</span>
+                <div class="flex items-center gap-1 shrink-0">
+                  ${kit.listType === 'wishlist' ? `
+                    <button onclick="openMoveModal('${kit.id}')" title="Move to Backlog" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-emerald-500/15 hover:bg-emerald-500 text-emerald-300 hover:text-slate-950 border border-emerald-500/30 transition">
+                      Move →
+                    </button>
+                  ` : ''}
+                  <button onclick="openEditModal('${kit.id}')" title="Edit kit" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+                  </button>
+                  <button onclick="openDeleteModal('${kit.id}')" title="Delete kit" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    // Tab switching
+    function setActiveTab(tab) {
+      state.activeTab = tab;
+      const tabBacklog = document.getElementById('tabBacklog');
+      const tabWishlist = document.getElementById('tabWishlist');
+      const badgeBacklog = document.getElementById('badgeBacklogCount');
+      const badgeWishlist = document.getElementById('badgeWishlistCount');
+
+      if (tab === 'backlog') {
+        tabBacklog.className = 'px-4 py-2 rounded-md text-xs sm:text-sm font-semibold transition flex items-center gap-2 bg-sky-500 text-slate-950 shadow';
+        tabWishlist.className = 'px-4 py-2 rounded-md text-xs sm:text-sm font-semibold transition flex items-center gap-2 text-slate-400 hover:text-white';
+        badgeBacklog.className = 'px-1.5 py-0.5 text-[10px] font-mono rounded-full bg-slate-950/20';
+        badgeWishlist.className = 'px-1.5 py-0.5 text-[10px] font-mono rounded-full bg-slate-800 text-slate-300';
+      } else {
+        tabWishlist.className = 'px-4 py-2 rounded-md text-xs sm:text-sm font-semibold transition flex items-center gap-2 bg-amber-400 text-slate-950 shadow';
+        tabBacklog.className = 'px-4 py-2 rounded-md text-xs sm:text-sm font-semibold transition flex items-center gap-2 text-slate-400 hover:text-white';
+        badgeWishlist.className = 'px-1.5 py-0.5 text-[10px] font-mono rounded-full bg-slate-950/20';
+        badgeBacklog.className = 'px-1.5 py-0.5 text-[10px] font-mono rounded-full bg-slate-800 text-slate-300';
+      }
+      updateSecondaryFilterOptions();
+      renderGrid();
+    }
+
+    // Image Preview helpers
+    function setPreviewImage(src) {
+      state.modalImageData = src || '';
+      const img = document.getElementById('imagePreview');
+      const placeholder = document.getElementById('imagePreviewPlaceholder');
+      const clearBtn = document.getElementById('btnClearImage');
+      if (src) {
+        img.src = src;
+        img.classList.remove('hidden');
+        placeholder.classList.add('hidden');
+        clearBtn.classList.remove('hidden');
+      } else {
+        img.src = '';
+        img.classList.add('hidden');
+        placeholder.classList.remove('hidden');
+        clearBtn.classList.add('hidden');
+      }
+    }
+
+    // Compress uploaded image via canvas to keep localStorage & Drive JSON fast and compact
+    function compressAndReadImage(file) {
+      if (!file || !file.type.startsWith('image/')) {
+        showToast('Please select a valid image file.', 'error');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          const MAX_WIDTH = 720;
+          const MAX_HEIGHT = 540;
+          let { width, height } = img;
+          if (width > MAX_WIDTH) {
+            height = Math.round((height * MAX_WIDTH) / width);
+            width = MAX_WIDTH;
+          }
+          if (height > MAX_HEIGHT) {
+            width = Math.round((width * MAX_HEIGHT) / height);
+            height = MAX_HEIGHT;
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, width, height);
+          const compressed = canvas.toDataURL('image/jpeg', 0.78);
+          setPreviewImage(compressed);
+          document.getElementById('inputImageUrl').value = '';
+          showToast('Image uploaded & optimized', 'success');
+        };
+        img.onerror = () => showToast('Could not read that image.', 'error');
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // Modal List Type Toggle UI
+    function setModalListType(listType) {
+      document.getElementById('editKitListType').value = listType;
+      const backlogFields = document.getElementById('backlogFields');
+      const wishlistFields = document.getElementById('wishlistFields');
+      const labelPrice = document.getElementById('labelPrice');
+
+      document.querySelectorAll('.modal-list-btn').forEach(btn => {
+        const isActive = btn.dataset.list === listType;
+        if (isActive) {
+          btn.className = `modal-list-btn py-2 rounded-md text-xs font-semibold transition ${listType === 'backlog' ? 'bg-sky-500 text-slate-950' : 'bg-amber-400 text-slate-950'}`;
+        } else {
+          btn.className = 'modal-list-btn py-2 rounded-md text-xs font-semibold transition text-slate-400 hover:text-white';
+        }
+      });
+
+      if (listType === 'backlog') {
+        backlogFields.classList.remove('hidden');
+        wishlistFields.classList.add('hidden');
+        labelPrice.textContent = 'Purchase Price (MYR / RM)';
+      } else {
+        backlogFields.classList.add('hidden');
+        wishlistFields.classList.remove('hidden');
+        labelPrice.textContent = 'Target / Estimated Price (MYR / RM)';
+      }
+    }
+
+    // Open Add Modal
+    function openAddModal() {
+      document.getElementById('kitModalTitle').textContent = 'Add Gunpla Kit';
+      document.getElementById('kitForm').reset();
+      document.getElementById('editKitId').value = '';
+      document.getElementById('modalListToggle').classList.remove('hidden');
+      document.getElementById('inputPurchaseDate').value = new Date().toISOString().split('T')[0];
+      setModalListType(state.activeTab);
+      setPreviewImage('');
+      document.getElementById('kitModal').classList.remove('hidden');
+      document.getElementById('kitModal').classList.add('flex');
+      document.getElementById('inputName').focus();
+    }
+
+    // Open Edit Modal
+    window.openEditModal = function(id) {
+      const kit = state.kits.find(k => k.id === id);
+      if (!kit) return;
+      document.getElementById('kitModalTitle').textContent = 'Edit Gunpla Kit';
+      document.getElementById('editKitId').value = kit.id;
+      document.getElementById('modalListToggle').classList.add('hidden');
+      setModalListType(kit.listType);
+
+      document.getElementById('inputName').value = kit.name || '';
+      document.getElementById('inputGrade').value = kit.grade || 'HG';
+      document.getElementById('inputScale').value = kit.scale || '1/144';
+      document.getElementById('inputStatus').value = kit.status || 'Unbuilt / Backlog';
+      document.getElementById('inputPriority').value = kit.priority || 'Medium';
+      document.getElementById('inputPrice').value = kit.price ?? '';
+      document.getElementById('inputPurchaseDate').value = kit.purchaseDate || '';
+      document.getElementById('inputShopUrl').value = kit.shopUrl || '';
+      document.getElementById('inputNotes').value = kit.notes || '';
+      document.getElementById('inputImageUrl').value = (kit.image && !kit.image.startsWith('data:')) ? kit.image : '';
+      setPreviewImage(kit.image || '');
+
+      document.getElementById('kitModal').classList.remove('hidden');
+      document.getElementById('kitModal').classList.add('flex');
+    };
+
+    function closeKitModal() {
+      document.getElementById('kitModal').classList.add('hidden');
+      document.getElementById('kitModal').classList.remove('flex');
+    }
+
+    // Move to Backlog Modal
+    window.openMoveModal = function(id) {
+      const kit = state.kits.find(k => k.id === id);
+      if (!kit) return;
+      document.getElementById('moveKitId').value = kit.id;
+      document.getElementById('moveKitName').textContent = `${kit.grade} ${kit.name}`;
+      document.getElementById('moveActualPrice').value = kit.price ?? '';
+      document.getElementById('movePurchaseDate').value = new Date().toISOString().split('T')[0];
+      document.getElementById('moveModal').classList.remove('hidden');
+      document.getElementById('moveModal').classList.add('flex');
+    };
+
+    function closeMoveModal() {
+      document.getElementById('moveModal').classList.add('hidden');
+      document.getElementById('moveModal').classList.remove('flex');
+    }
+
+    // Delete Modal
+    window.openDeleteModal = function(id) {
+      const kit = state.kits.find(k => k.id === id);
+      if (!kit) return;
+      state.pendingDeleteId = id;
+      document.getElementById('deleteKitName').textContent = kit.name;
+      document.getElementById('deleteModal').classList.remove('hidden');
+      document.getElementById('deleteModal').classList.add('flex');
+    };
+
+    function closeDeleteModal() {
+      state.pendingDeleteId = null;
+      document.getElementById('deleteModal').classList.add('hidden');
+      document.getElementById('deleteModal').classList.remove('flex');
+    }
+
+    // Google Drive Sync Functions
+    function updateLastSyncUI() {
+      const last = localStorage.getItem(LAST_SYNC_KEY);
+      document.getElementById('modalLastSync').textContent = last ? `Last synced: ${last}` : 'Last synced: Never';
+    }
+
+    function setDriveConnectedUI(connected) {
+      const dot1 = document.getElementById('driveStatusDot');
+      const dot2 = document.getElementById('modalDriveDot');
+      const statusText = document.getElementById('modalDriveStatus');
+      const pushBtn = document.getElementById('btnPushDrive');
+      const pullBtn = document.getElementById('btnPullDrive');
+      const connectBtn = document.getElementById('btnConnectDrive');
+
+      if (connected) {
+        dot1.className = 'w-2 h-2 rounded-full bg-emerald-400 shadow shadow-emerald-400/50';
+        dot2.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400';
+        statusText.textContent = 'Connected to Google Drive';
+        pushBtn.disabled = false;
+        pullBtn.disabled = false;
+        connectBtn.textContent = 'Reconnect';
+      } else {
+        dot1.className = 'w-2 h-2 rounded-full bg-slate-500';
+        dot2.className = 'w-2.5 h-2.5 rounded-full bg-slate-500';
+        statusText.textContent = 'Not Connected';
+        pushBtn.disabled = true;
+        pullBtn.disabled = true;
+        connectBtn.textContent = 'Connect Google Drive';
+      }
+    }
+
+    function connectGoogleDrive() {
+      const clientId = localStorage.getItem(CLIENT_ID_KEY) || document.getElementById('inputClientId').value.trim();
+      if (!clientId) {
+        showToast('Please enter and save your Google OAuth Client ID first.', 'error');
+        return;
+      }
+      if (!window.google || !google.accounts || !google.accounts.oauth2) {
+        showToast('Google Identity Services script is still loading. Try again in a moment.', 'error');
+        return;
+      }
+      try {
+        driveTokenClient = google.accounts.oauth2.initTokenClient({
+          client_id: clientId,
+          scope: DRIVE_SCOPE,
+          callback: (response) => {
+            if (response && response.access_token) {
+              driveAccessToken = response.access_token;
+              setDriveConnectedUI(true);
+              showToast('Connected to Google Drive!', 'success');
+            } else {
+              showToast('Authorization failed or cancelled.', 'error');
+            }
+          }
+        });
+        driveTokenClient.requestAccessToken({ prompt: '' });
+      } catch (err) {
+        console.error(err);
+        showToast('Failed to initialize Google OAuth client.', 'error');
+      }
+    }
+
+    async function findDriveFileId() {
+      const query = encodeURIComponent(`name='${DRIVE_FILENAME}' and trashed=false`);
+      const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${query}&fields=files(id,name,modifiedTime)`, {
+        headers: { Authorization: `Bearer ${driveAccessToken}` }
+      });
+      if (!res.ok) throw new Error('Failed to search Drive');
+      const data = await res.json();
+      return (data.files && data.files.length > 0) ? data.files[0].id : null;
+    }
+
+    async function pushToDrive() {
+      if (!driveAccessToken) return;
+      try {
+        showToast('Syncing to Google Drive...', 'info');
+        if (!driveFileId) {
+          driveFileId = await findDriveFileId();
+        }
+        const payload = JSON.stringify({ kits: state.kits, updatedAt: Date.now() }, null, 2);
+        const metadata = { name: DRIVE_FILENAME, mimeType: 'application/json' };
+        const boundary = '-------gn_hangar_boundary';
+        const body =
+          `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n` +
+          `--${boundary}\r\nContent-Type: application/json\r\n\r\n${payload}\r\n` +
+          `--${boundary}--`;
+
+        const url = driveFileId
+          ? `https://www.googleapis.com/upload/drive/v3/files/${driveFileId}?uploadType=multipart`
+          : `https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart`;
+        const method = driveFileId ? 'PATCH' : 'POST';
+
+        const res = await fetch(url, {
+          method,
+          headers: {
+            Authorization: `Bearer ${driveAccessToken}`,
+            'Content-Type': `multipart/related; boundary=${boundary}`
+          },
+          body
+        });
+        if (!res.ok) throw new Error('Upload failed');
+        const result = await res.json();
+        driveFileId = result.id || driveFileId;
+
+        const ts = new Date().toLocaleString();
+        localStorage.setItem(LAST_SYNC_KEY, ts);
+        updateLastSyncUI();
+        showToast('Saved gunpla_backlog_data.json to Google Drive!', 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('Failed to push data to Google Drive.', 'error');
+      }
+    }
+
+    async function pullFromDrive() {
+      if (!driveAccessToken) return;
+      try {
+        showToast('Loading from Google Drive...', 'info');
+        const id = await findDriveFileId();
+        if (!id) {
+          showToast('No gunpla_backlog_data.json found on your Drive yet.', 'info');
+          return;
+        }
+        driveFileId = id;
+        const res = await fetch(`https://www.googleapis.com/drive/v3/files/${id}?alt=media`, {
+          headers: { Authorization: `Bearer ${driveAccessToken}` }
+        });
+        if (!res.ok) throw new Error('Download failed');
+        const data = await res.json();
+        if (!data || !Array.isArray(data.kits)) {
+          throw new Error('Invalid file format');
+        }
+        state.kits = data.kits;
+        saveData(false);
+        renderGrid();
+        const ts = new Date().toLocaleString();
+        localStorage.setItem(LAST_SYNC_KEY, ts);
+        updateLastSyncUI();
+        showToast(`Loaded ${data.kits.length} kits from Google Drive!`, 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('Failed to load data from Google Drive.', 'error');
+      }
+    }
+
+    // Event Listeners Setup
+    document.addEventListener('DOMContentLoaded', () => {
+      loadData();
+      updateSecondaryFilterOptions();
+      renderGrid();
+
+      // Load saved Client ID into input
+      const savedClientId = localStorage.getItem(CLIENT_ID_KEY) || '';
+      document.getElementById('inputClientId').value = savedClientId;
+
+      // Tabs
+      document.getElementById('tabBacklog').addEventListener('click', () => setActiveTab('backlog'));
+      document.getElementById('tabWishlist').addEventListener('click', () => setActiveTab('wishlist'));
+
+      // Filters & Search
+      document.getElementById('searchInput').addEventListener('input', (e) => {
+        state.search = e.target.value;
+        renderGrid();
+      });
+      document.getElementById('filterGrade').addEventListener('change', (e) => {
+        state.filterGrade = e.target.value;
+        renderGrid();
+      });
+      document.getElementById('filterSecondary').addEventListener('change', (e) => {
+        state.filterSecondary = e.target.value;
+        renderGrid();
+      });
+      document.getElementById('sortSelect').addEventListener('change', (e) => {
+        state.sortBy = e.target.value;
+        renderGrid();
+      });
+
+      // Add/Edit Modal events
+      document.getElementById('btnAddKit').addEventListener('click', openAddModal);
+      document.getElementById('btnEmptyAdd').addEventListener('click', openAddModal);
+      document.getElementById('closeKitModal').addEventListener('click', closeKitModal);
+      document.getElementById('cancelKitModal').addEventListener('click', closeKitModal);
+
+      document.querySelectorAll('.modal-list-btn').forEach(btn => {
+        btn.addEventListener('click', () => setModalListType(btn.dataset.list));
+      });
+
+      // Google Images Quick Search
+      document.getElementById('btnGoogleSearch').addEventListener('click', () => {
+        const name = document.getElementById('inputName').value.trim();
+        const query = encodeURIComponent(`${name || 'gundam'} gunpla box art`);
+        window.open(`https://www.google.com/search?tbm=isch&q=${query}`, '_blank', 'noopener,noreferrer');
+      });
+
+      // Image URL input live preview
+      document.getElementById('inputImageUrl').addEventListener('input', (e) => {
+        const url = e.target.value.trim();
+        setPreviewImage(url);
+      });
+
+      document.getElementById('btnClearImage').addEventListener('click', () => {
+        document.getElementById('inputImageUrl').value = '';
+        document.getElementById('inputImageFile').value = '';
+        setPreviewImage('');
+      });
+
+      // Drag & drop + File Upload
+      const dropzone = document.getElementById('dropzone');
+      const fileInput = document.getElementById('inputImageFile');
+      dropzone.addEventListener('click', () => fileInput.click());
+      fileInput.addEventListener('change', (e) => {
+        if (e.target.files && e.target.files[0]) compressAndReadImage(e.target.files[0]);
+      });
+      ['dragenter', 'dragover'].forEach(ev => {
+        dropzone.addEventListener(ev, (e) => { e.preventDefault(); dropzone.classList.add('dropzone-active'); });
+      });
+      ['dragleave', 'drop'].forEach(ev => {
+        dropzone.addEventListener(ev, (e) => { e.preventDefault(); dropzone.classList.remove('dropzone-active'); });
+      });
+      dropzone.addEventListener('drop', (e) => {
+        const file = e.dataTransfer.files && e.dataTransfer.files[0];
+        if (file) compressAndReadImage(file);
+      });
+
+      // Save Kit Form Submit
+      document.getElementById('kitForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const id = document.getElementById('editKitId').value;
+        const listType = document.getElementById('editKitListType').value;
+        const kitData = {
+          id: id || ('kit-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6)),
+          listType,
+          name: document.getElementById('inputName').value.trim(),
+          grade: document.getElementById('inputGrade').value,
+          scale: document.getElementById('inputScale').value,
+          status: document.getElementById('inputStatus').value,
+          priority: document.getElementById('inputPriority').value,
+          price: parseFloat(document.getElementById('inputPrice').value) || 0,
+          purchaseDate: document.getElementById('inputPurchaseDate').value,
+          shopUrl: document.getElementById('inputShopUrl').value.trim(),
+          image: state.modalImageData || document.getElementById('inputImageUrl').value.trim() || '',
+          notes: document.getElementById('inputNotes').value.trim(),
+          createdAt: id ? (state.kits.find(k => k.id === id)?.createdAt || Date.now()) : Date.now()
+        };
+
+        if (id) {
+          const idx = state.kits.findIndex(k => k.id === id);
+          if (idx !== -1) state.kits[idx] = kitData;
+          showToast('Kit updated!', 'success');
+        } else {
+          state.kits.unshift(kitData);
+          if (state.activeTab !== listType) setActiveTab(listType);
+          showToast(`Added to ${listType === 'backlog' ? 'Backlog' : 'Wishlist'}!`, 'success');
+        }
+
+        saveData(false);
+        renderGrid();
+        closeKitModal();
+      });
+
+      // Move to Backlog Form
+      document.getElementById('closeMoveModal').addEventListener('click', closeMoveModal);
+      document.getElementById('cancelMoveModal').addEventListener('click', closeMoveModal);
+      document.getElementById('moveForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const id = document.getElementById('moveKitId').value;
+        const kit = state.kits.find(k => k.id === id);
+        if (kit) {
+          kit.listType = 'backlog';
+          kit.status = 'Unbuilt / Backlog';
+          kit.price = parseFloat(document.getElementById('moveActualPrice').value) || 0;
+          kit.purchaseDate = document.getElementById('movePurchaseDate').value;
+          saveData(false);
+          closeMoveModal();
+          setActiveTab('backlog');
+          showToast(`Moved "${kit.name}" to Backlog!`, 'success');
+        }
+      });
+
+      // Delete Modal
+      document.getElementById('cancelDeleteBtn').addEventListener('click', closeDeleteModal);
+      document.getElementById('confirmDeleteBtn').addEventListener('click', () => {
+        if (state.pendingDeleteId) {
+          state.kits = state.kits.filter(k => k.id !== state.pendingDeleteId);
+          saveData(false);
+          renderGrid();
+          showToast('Kit removed.', 'info');
+        }
+        closeDeleteModal();
+      });
+
+      // Drive Modal
+      document.getElementById('btnOpenDrive').addEventListener('click', () => {
+        document.getElementById('driveModal').classList.remove('hidden');
+        document.getElementById('driveModal').classList.add('flex');
+      });
+      document.getElementById('closeDriveModal').addEventListener('click', () => {
+        document.getElementById('driveModal').classList.add('hidden');
+        document.getElementById('driveModal').classList.remove('flex');
+      });
+      document.getElementById('btnSaveClientId').addEventListener('click', () => {
+        const val = document.getElementById('inputClientId').value.trim();
+        localStorage.setItem(CLIENT_ID_KEY, val);
+        showToast(val ? 'OAuth Client ID saved!' : 'Client ID cleared.', 'success');
+      });
+      document.getElementById('btnConnectDrive').addEventListener('click', connectGoogleDrive);
+      document.getElementById('btnPushDrive').addEventListener('click', pushToDrive);
+      document.getElementById('btnPullDrive').addEventListener('click', pullFromDrive);
+
+      // Export JSON
+      document.getElementById('btnExportJson').addEventListener('click', () => {
+        const dataStr = JSON.stringify({ kits: state.kits, exportedAt: new Date().toISOString() }, null, 2);
+        const blob = new Blob([dataStr], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = DRIVE_FILENAME;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('Exported JSON backup!', 'success');
+      });
+
+      // Import JSON
+      document.getElementById('inputImportJson').addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          try {
+            const parsed = JSON.parse(ev.target.result);
+            if (!parsed || !Array.isArray(parsed.kits)) throw new Error('Invalid JSON');
+            state.kits = parsed.kits;
+            saveData(false);
+            renderGrid();
+            showToast(`Imported ${parsed.kits.length} kits!`, 'success');
+          } catch (err) {
+            showToast('Invalid JSON backup file.', 'error');
+          }
+          e.target.value = '';
+        };
+        reader.readAsText(file);
+      });
+    });
+  </script>
+</body>
+</html>
